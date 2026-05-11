@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>G2 MacroDroid</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        min-height: 100vh;
+        margin: 0;
+        padding: 40px 16px;
+        background: #f0f0f0;
+      }
+      .panel {
+        background: #fff;
+        padding: 24px 32px;
+        border-radius: 16px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+        width: 380px;
+        margin-top: 20px;
+      }
+      .panel h2 {
+        margin: 0 0 14px;
+        font-size: 16px;
+        color: #111;
+      }
+      .field-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .field-row label {
+        font-size: 13px;
+        color: #555;
+        width: 90px;
+        flex-shrink: 0;
+      }
+      .field-row input {
+        flex: 1;
+        padding: 8px 10px;
+        font-size: 14px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+      .field-row input:focus { border-color: #555; }
+      #url-preview {
+        font-size: 12px;
+        color: #888;
+        margin: 6px 0 12px;
+        word-break: break-all;
+      }
+      #save-btn {
+        width: 100%;
+        padding: 10px;
+        font-size: 15px;
+        font-weight: 600;
+        background: #111;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      #save-btn:hover { background: #333; }
+      #save-status {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #888;
+        min-height: 18px;
+        text-align: center;
+      }
+      #poll-status-text {
+        font-size: 13px;
+        color: #555;
+        margin-bottom: 6px;
+      }
+      #poll-dot {
+        display: inline-block;
+        width: 10px; height: 10px;
+        border-radius: 50%;
+        background: #ccc;
+        margin-right: 6px;
+        vertical-align: middle;
+      }
+      #poll-dot.ok  { background: #27ae60; }
+      #poll-dot.err { background: #c0392b; }
+      #poll-data {
+        font-size: 11px;
+        color: #888;
+        font-family: monospace;
+        max-height: 80px;
+        overflow-y: auto;
+        word-break: break-all;
+        background: #f7f7f7;
+        border-radius: 6px;
+        padding: 6px 8px;
+        margin-top: 6px;
+        white-space: pre-wrap;
+      }
+      #console-output-panel {
+        background: #1a1a1a;
+        padding: 16px;
+        border-radius: 16px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+        width: 380px;
+        margin-top: 20px;
+      }
+      #console-output-panel h2 {
+        margin: 0 0 10px;
+        font-size: 16px;
+        color: #eee;
+      }
+      #console-output {
+        max-height: 200px;
+        overflow-y: auto;
+        font-family: monospace;
+      }
+      #gesture-log {
+        margin-top: 10px;
+        max-height: 120px;
+        overflow-y: auto;
+        font-size: 11px;
+        font-family: monospace;
+      }
+      .gesture-log-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 2px 0;
+        border-bottom: 1px solid #eee;
+        gap: 8px;
+      }
+      .gesture-log-row .log-ok  { color: #27ae60; }
+      .gesture-log-row .log-err { color: #c0392b; }
+      .gesture-log-row .log-time { color: #aaa; flex-shrink: 0; }
+    </style>
+  </head>
+  <body>
+    <!-- Settings panel -->
+    <div class="panel">
+      <h2>HTTP Polling Settings</h2>
+      <div class="field-row">
+        <label for="port-input">Port</label>
+        <input id="port-input" type="number" min="1" max="65535"/>
+      </div>
+      <div class="field-row">
+        <label for="path-input">Path</label>
+        <input id="path-input" type="text"/>
+      </div>
+      <div class="field-row">
+        <label for="interval-input">Interval (ms)</label>
+        <input id="interval-input" type="number" min="100" step="100"/>
+      </div>
+      <div id="url-preview">http://127.0.0.1:8080/g2/</div>
+      <button id="save-btn">Save &amp; Apply</button>
+      <div id="save-status"></div>
+    </div>
+
+    <!-- Poll status panel -->
+    <div class="panel">
+      <h2>Poll Status</h2>
+      <div id="poll-status-text"><span id="poll-dot"></span>Waiting...</div>
+      <div id="poll-data"></div>
+    </div>
+
+    <!-- Gesture trigger panel -->
+    <div class="panel">
+      <h2>Gesture Trigger Paths</h2>
+      <p style="font-size:12px;color:#888;margin:0 0 12px;">Sends a GET request when the gesture is detected. Leave blank to disable.</p>
+      <div class="field-row">
+        <label for="tap-path-input">👆 Tap</label>
+        <input id="tap-path-input" type="text" />
+      </div>
+      <div class="field-row">
+        <label for="up-path-input">⬆️ Scroll Up</label>
+        <input id="up-path-input" type="text" />
+      </div>
+      <div class="field-row">
+        <label for="down-path-input">⬇️ Scroll Down</label>
+        <input id="down-path-input" type="text" />
+      </div>
+      <button id="gesture-save-btn" style="width:100%;padding:10px;font-size:15px;font-weight:600;background:#111;color:#fff;border:none;border-radius:8px;cursor:pointer;transition:background 0.2s;">Save</button>
+      <div id="gesture-save-status" style="margin-top:8px;font-size:12px;color:#888;min-height:18px;text-align:center;"></div>
+      <div id="gesture-log"></div>
+    </div>
+
+    <!-- Console output panel -->
+    <div id="console-output-panel">
+      <h2>Console</h2>
+      <div id="console-output"></div>
+    </div>
+
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+    <script>
+      /* Gesture trigger panel */
+      (function () {
+        var tapInput      = document.getElementById('tap-path-input');
+        var upInput       = document.getElementById('up-path-input');
+        var downInput     = document.getElementById('down-path-input');
+        var saveBtn       = document.getElementById('gesture-save-btn');
+        var saveStatus    = document.getElementById('gesture-save-status');
+        var gestureLog    = document.getElementById('gesture-log');
+
+        function pad(n) { return String(n).padStart(2, '0'); }
+        function timeStr() {
+          var d = new Date();
+          return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+        }
+
+        saveBtn.addEventListener('click', function () {
+          if (typeof window.saveGestureSettings !== 'function') {
+            saveStatus.textContent = 'Bridge not ready yet.';
+            return;
+          }
+          window.saveGestureSettings(
+            tapInput.value.trim(),
+            upInput.value.trim(),
+            downInput.value.trim()
+          );
+        });
+
+        window.addEventListener('gesture-settings-restored', function (e) {
+          var d = e.detail;
+          if (d) {
+            tapInput.value  = d.tapPath  || '';
+            upInput.value   = d.upPath   || '';
+            downInput.value = d.downPath || '';
+            saveStatus.textContent = 'Settings restored.';
+          }
+        });
+
+        window.addEventListener('gesture-settings-saved', function () {
+          saveStatus.textContent = 'Saved.';
+        });
+
+        window.addEventListener('gesture-triggered', function (e) {
+          var d = e.detail;
+          if (!d) return;
+          var row = document.createElement('div');
+          row.className = 'gesture-log-row';
+          var label = { tap: '👆', 'scroll-up': '⬆️', 'scroll-down': '⬇️' }[d.gesture] || d.gesture;
+          var resultClass = d.ok ? 'log-ok' : 'log-err';
+          var resultText  = d.ok ? 'OK ' + d.status : (d.error || 'ERR ' + d.status);
+          row.innerHTML =
+            '<span>' + label + ' ' + (d.url || '') + '</span>' +
+            '<span class="' + resultClass + '">' + resultText + '</span>' +
+            '<span class="log-time">' + timeStr() + '</span>';
+          gestureLog.insertBefore(row, gestureLog.firstChild);
+          while (gestureLog.children.length > 20) gestureLog.removeChild(gestureLog.lastChild);
+        });
+      })();
+    </script>
+    <script>
+      (function () {
+        var portInput     = document.getElementById('port-input');
+        var pathInput     = document.getElementById('path-input');
+        var intervalInput = document.getElementById('interval-input');
+        var urlPreview    = document.getElementById('url-preview');
+        var saveBtn       = document.getElementById('save-btn');
+        var saveStatus    = document.getElementById('save-status');
+        var pollDot       = document.getElementById('poll-dot');
+        var pollStatusTxt = document.getElementById('poll-status-text');
+        var pollData      = document.getElementById('poll-data');
+
+        function updatePreview() {
+          var port = portInput.value.trim() || '8080';
+          var path = pathInput.value.trim() || 'g2/';
+          urlPreview.textContent = 'http://127.0.0.1:' + port + '/' + path;
+        }
+
+        portInput.addEventListener('input', updatePreview);
+        pathInput.addEventListener('input', updatePreview);
+
+        saveBtn.addEventListener('click', function () {
+          var port = parseInt(portInput.value, 10);
+          var path = pathInput.value.trim();
+          var intervalMs = parseInt(intervalInput.value, 10);
+
+          if (!port || port < 1 || port > 65535) {
+            saveStatus.textContent = 'Invalid port number (1-65535).';
+            return;
+          }
+          if (!path) {
+            saveStatus.textContent = 'Please enter a path.';
+            return;
+          }
+          if (!intervalMs || intervalMs < 100) {
+            saveStatus.textContent = 'Interval must be at least 100ms.';
+            return;
+          }
+          if (typeof window.saveSettings !== 'function') {
+            saveStatus.textContent = 'Bridge not ready yet.';
+            return;
+          }
+          window.saveSettings(port, path, intervalMs);
+        });
+
+        // Restore settings into form fields
+        window.addEventListener('settings-restored', function (e) {
+          var d = e.detail;
+          if (d) {
+            portInput.value     = d.port;
+            pathInput.value     = d.path;
+            intervalInput.value = d.intervalMs;
+            updatePreview();
+            saveStatus.textContent = 'Settings restored.';
+          }
+        });
+
+        window.addEventListener('settings-saved', function (e) {
+          var d = e.detail;
+          saveStatus.textContent = d
+            ? 'Saved. Polling http://127.0.0.1:' + d.port + '/' + d.path + ' every ' + d.intervalMs + 'ms'
+            : 'Saved.';
+        });
+
+        // Poll status updates
+        window.addEventListener('poll-success', function (e) {
+          var d = e.detail;
+          pollDot.className = 'ok';
+          var now = new Date();
+          var ts = now.getHours().toString().padStart(2,'0') + ':' +
+                   now.getMinutes().toString().padStart(2,'0') + ':' +
+                   now.getSeconds().toString().padStart(2,'0');
+          pollStatusTxt.innerHTML = '<span id="poll-dot" class="ok"></span>OK [' + ts + '] ' + (d ? d.url : '');
+          pollDot = document.getElementById('poll-dot');
+          if (d) pollData.textContent = d.text;
+        });
+
+        window.addEventListener('poll-error', function (e) {
+          var d = e.detail;
+          pollDot.className = 'err';
+          var now = new Date();
+          var ts = now.getHours().toString().padStart(2,'0') + ':' +
+                   now.getMinutes().toString().padStart(2,'0') + ':' +
+                   now.getSeconds().toString().padStart(2,'0');
+          pollStatusTxt.innerHTML = '<span id="poll-dot" class="err"></span>Error [' + ts + '] ' + (d ? d.url : '');
+          pollDot = document.getElementById('poll-dot');
+          if (d) pollData.textContent = d.error;
+        });
+      })();
+    </script>
+  </body>
+</html>
